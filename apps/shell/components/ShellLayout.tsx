@@ -3,7 +3,37 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { MODULES } from '@campuz360/contracts';
-import { Logo, cn } from '@campuz360/ui';
+import { Button, Input, Logo, cn } from '@campuz360/ui';
+
+interface SearchFormProps {
+  className?: string;
+  inputClassName?: string;
+  showSubmitButton?: boolean;
+}
+
+function SearchForm({ className, inputClassName, showSubmitButton = false }: SearchFormProps) {
+  return (
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      className={cn('flex items-center gap-2', className)}
+    >
+      <Input
+        type="search"
+        name="q"
+        placeholder="Search communities, events…"
+        aria-label="Search communities and events"
+        className={cn('min-w-0 flex-1', inputClassName)}
+      />
+      {showSubmitButton ? (
+        <Button type="submit" size="sm" className="shrink-0">
+          Search
+        </Button>
+      ) : null}
+    </form>
+  );
+}
 
 export interface ShellLayoutProps {
   children: React.ReactNode;
@@ -50,34 +80,33 @@ export function ShellLayout({ children, email, permissions, unreadCount = 0 }: S
           </nav>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur">
-            <button
-              type="button"
-              className="rounded-lg border border-line px-3 py-1 text-sm font-semibold md:hidden"
-              onClick={() => setOpen((v) => !v)}
-              aria-label="Toggle menu"
-            >
-              Menu
-            </button>
-            <form action="/search" className="hidden flex-1 md:block">
-              <input
-                name="q"
-                placeholder="Search communities, events…"
-                className="h-10 w-full max-w-md rounded-xl border border-line px-3 text-sm"
-              />
-            </form>
-            <a
-              href="/connect/notifications"
-              className="relative rounded-xl border border-line px-3 py-2 text-sm font-semibold"
-            >
-              🔔
-              {unreadCount > 0 ? (
-                <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 text-[10px] text-white">
-                  {unreadCount}
-                </span>
-              ) : null}
-            </a>
-            <span className="hidden text-sm text-mut sm:inline">{email}</span>
+          <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+            <div className="flex items-center gap-3 px-4 py-3">
+              <button
+                type="button"
+                className="rounded-lg border border-line px-3 py-1 text-sm font-semibold md:hidden"
+                onClick={() => setOpen((v) => !v)}
+                aria-label="Toggle menu"
+              >
+                Menu
+              </button>
+              <SearchForm className="hidden flex-1 md:flex" inputClassName="max-w-md" />
+              <a
+                href="/connect/notifications"
+                className="relative ml-auto rounded-xl border border-line px-3 py-2 text-sm font-semibold md:ml-0"
+              >
+                🔔
+                {unreadCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 text-[10px] text-white">
+                    {unreadCount}
+                  </span>
+                ) : null}
+              </a>
+              <span className="hidden text-sm text-mut sm:inline">{email}</span>
+            </div>
+            <div className="border-t border-line px-4 py-2 md:hidden">
+              <SearchForm showSubmitButton />
+            </div>
           </header>
           <main className="flex-1 px-4 py-8">{children}</main>
           <footer className="border-t border-line px-4 py-4 text-sm text-mut">
