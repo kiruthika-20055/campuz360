@@ -7,7 +7,12 @@ const nextConfig: NextConfig = {
     return config;
   },
   basePath: '/nexus',
-  transpilePackages: ['@campuz360/ui', '@campuz360/auth', '@campuz360/contracts'],
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '12mb',
+    },
+  },
+  transpilePackages: ['@campuz360/ui', '@campuz360/auth', '@campuz360/contracts', 'goey-toast', 'motion'],
 };
 
 export default nextConfig;
