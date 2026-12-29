@@ -159,7 +159,14 @@ export default async function SphereHome({
               <label htmlFor="community-private" className="flex items-center gap-2 text-sm font-semibold">
                 <input id="community-private" type="checkbox" name="isPrivate" /> Private community
               </label>
-              <DialogFormFooter primary={<Button type="submit">Create community</Button>} />
+              <DialogFormFooter
+                className="flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between"
+                primary={
+                  <Button type="submit" className="w-full sm:w-auto">
+                    Create community
+                  </Button>
+                }
+              />
             </CampusToastForm>
           </FormDrawer>
         }

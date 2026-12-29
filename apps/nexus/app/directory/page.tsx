@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient, getUser, getUserPermissions } from '@campuz360/auth/server';
 import {
   Badge,
+  ConfirmDelete,
   DataTable,
   EmptyState,
   ModuleChrome,
@@ -25,6 +26,7 @@ import {
   type FormattedRoleAssignment,
   type RoleAssignmentRow,
 } from '../../lib/roles';
+import { revokeRoleAction } from './actions';
 import { DirectoryFilters } from './DirectoryFilters';
 import { DirectoryNameCell } from './DirectoryNameCell';
 import { DirectoryRowActions } from './DirectoryRowActions';
@@ -58,9 +60,11 @@ export default async function DirectoryPage({
 
   if (query) {
     const adminFilter = isAdmin ? buildAdminSearchFilter(query) : null;
-    profileQuery = adminFilter
-      ? profileQuery.or(adminFilter)
-      : profileQuery.ilike('display_name', `%${escapeIlikePattern(query)}%`);
+    if (adminFilter) {
+      profileQuery = profileQuery.or(adminFilter);
+    } else {
+      profileQuery = profileQuery.ilike('display_name', `%${escapeIlikePattern(query)}%`);
+    }
   }
 
   const { data: rawProfiles, count, error } = await profileQuery.returns<DirectoryProfile[]>();
@@ -151,18 +155,43 @@ export default async function DirectoryPage({
           columns={columns}
           rows={profiles.map((profile) => {
             const userAssignments = isAdmin ? (assignmentsByUser.get(profile.id) ?? []) : [];
+            const isSelfRevoke = profile.id === user.id;
             return {
               id: profile.id,
               cells: {
                 name: <DirectoryNameCell name={profile.display_name} />,
                 email: profile.email ?? 'No email',
                 roles: isAdmin ? (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {userAssignments.length > 0 ? (
-                      userAssignments.map((assignment) => (
-                        <Badge key={assignment.id}>
-                          {assignment.roleName} · {assignment.scopeLabel}
-                        </Badge>
+                      userAssignments.map((assignment: FormattedRoleAssignment) => (
+                        <div key={assignment.id} className="inline-flex items-center gap-1">
+                          <Badge>
+                            {assignment.roleName} · {assignment.scopeLabel}
+                          </Badge>
+                          <ConfirmDelete
+                            action={revokeRoleAction}
+                            fields={{ userRoleId: assignment.id }}
+                            triggerLabel="Revoke"
+                            triggerAriaLabel={`Revoke ${assignment.roleName} (${assignment.scopeLabel}) from ${profile.display_name}`}
+                            triggerClassName="h-6 rounded-full px-2 text-[11px]"
+                            title="Revoke role"
+                            description={
+                              isSelfRevoke
+                                ? 'You are revoking one of your own role assignments.'
+                                : 'This removes the role assignment from the user account.'
+                            }
+                            subject={`${assignment.roleName} · ${assignment.scopeLabel}`}
+                            subjectMeta={profile.display_name}
+                            consequence={
+                              isSelfRevoke
+                                ? 'You will immediately lose the access granted by this role, including admin access if this is your last admin role.'
+                                : `Removes ${assignment.roleName} (${assignment.scopeLabel}) from ${profile.display_name}. Their other roles and account remain unchanged.`
+                            }
+                            confirmLabel="Revoke role"
+                            headerKicker="Role access"
+                          />
+                        </div>
                       ))
                     ) : (
                       <p className="text-xs text-mut">No roles assigned</p>

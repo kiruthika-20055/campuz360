@@ -95,7 +95,14 @@ export default async function CommunityPage({
                 <Input id="post-title" name="title" required />
               </div>
               <RichTextField name="body" label="Post content" required maxLength={5000} placeholder="Share an update" />
-              <DialogFormFooter primary={<Button type="submit">Publish post</Button>} />
+              <DialogFormFooter
+                className="flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between"
+                primary={
+                  <Button type="submit" className="w-full sm:w-auto">
+                    Publish post
+                  </Button>
+                }
+              />
             </CampusToastForm>
           </FormDrawer>
         }
