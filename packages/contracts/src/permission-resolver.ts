@@ -37,7 +37,10 @@ function isScopeAllowedForPermission(code: AutPermissionCode, scope: ResourceSco
 }
 
 function scopeMatchesTarget(granted: ResourceScope, target: ResourceScope, actorId: string): boolean {
-  if (granted.type === 'campus') return true;
+  if (granted.type === 'campus') {
+    if (target.type === 'campus') return granted.id === target.id;
+    return target.campusId !== undefined && target.campusId === granted.id;
+  }
   if (granted.type === 'self') return target.type === 'self' && target.id === actorId;
   return granted.type === target.type && granted.id === target.id;
 }

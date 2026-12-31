@@ -123,6 +123,9 @@ describe('AUT-06 permission catalog and resolver', () => {
       roleGrants: [{ roleKey: 'platform_admin', scope: { type: 'campus', id: 'campus-1' } }],
     });
     expect(hasEffectivePermission(admin, 'unknown.permission', { type: 'campus', id: 'campus-1' }, { now: NOW })).toBe(false);
+    expect(hasEffectivePermission(admin, 'users.manage', { type: 'campus', id: 'campus-2' }, { now: NOW })).toBe(false);
+    expect(hasEffectivePermission(admin, 'users.manage', { type: 'department', id: 'dept-other', campusId: 'campus-2' }, { now: NOW })).toBe(false);
+    expect(hasEffectivePermission(admin, 'users.manage', { type: 'department', id: 'dept-cs', campusId: 'campus-1' }, { now: NOW })).toBe(true);
     expect(hasEffectivePermission(admin, 'users.manage', undefined, { now: NOW })).toBe(false);
     expect(hasEffectivePermission(admin, 'users.manage', { type: 'campus', id: '' }, { now: NOW })).toBe(false);
 

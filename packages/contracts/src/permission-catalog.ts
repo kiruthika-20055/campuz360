@@ -143,6 +143,7 @@ export const ROLE_PERMISSION_MAP: Readonly<Record<AuthRoleKey, readonly AutPermi
 export interface ResourceScope {
   type: ScopeType;
   id: string;
+  campusId?: string;
 }
 
 export interface RoleGrant {

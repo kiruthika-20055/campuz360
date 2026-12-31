@@ -1,7 +1,6 @@
 import {
   resolveEffectivePermissions,
   hasEffectivePermission,
-  type DelegationGrant,
   type EffectivePermissionsResult,
   type PermissionActorInput,
   type ResourceScope,
@@ -43,9 +42,24 @@ function currentVersionFor(userId: string): number {
   return Math.max(policyVersion, userVersions.get(userId) ?? 1);
 }
 
-function cacheKey(userId: string, resource?: ResourceScope | null): string {
+function actorSnapshotKey(actor: PermissionActorInput): string {
+  const grants = [...actor.roleGrants]
+    .map((g) => `${g.roleKey}@${g.scope.type}:${g.scope.id}:${g.effectiveFrom ?? ''}:${g.expiresAt ?? ''}:${g.revokedAt ?? ''}`)
+    .sort()
+    .join(',');
+  const delegations = [...(actor.delegations ?? [])]
+    .map((d) => {
+      const perms = [...d.permissions].sort().join('+');
+      return `${perms}@${d.scope.type}:${d.scope.id}:${d.effectiveFrom ?? ''}:${d.expiresAt ?? ''}:${d.revokedAt ?? ''}`;
+    })
+    .sort()
+    .join(',');
+  return `${actor.isActive ? '1' : '0'}:${actor.hasCampusMembership ? '1' : '0'}|g=${grants}|d=${delegations}`;
+}
+
+function cacheKey(actor: PermissionActorInput, resource?: ResourceScope | null): string {
   const scopePart = resource ? `${resource.type}:${resource.id}` : 'all';
-  return `${userId}|${scopePart}`;
+  return `${actor.id}|${scopePart}|${actorSnapshotKey(actor)}`;
 }
 
 /**
@@ -87,21 +101,27 @@ function isVerifiedActor(actor: unknown): actor is VerifiedActor {
 
 /**
  * Loads the authenticated actor strictly from the verified Supabase server session.
- * Returns null if unauthenticated, inactive, or profile lookup fails.
+ * Loads current org_memberships and fails closed if unauthenticated, inactive,
+ * missing campus membership, or if any lookup fails.
+ * Delegations remain empty until server-side delegation storage ships in AUT-11.
  */
-export async function loadVerifiedActor(
-  delegations: readonly DelegationGrant[] = [],
-): Promise<VerifiedActor | null> {
+export async function loadVerifiedActor(): Promise<VerifiedActor | null> {
   const user = await getUser();
   if (!user) return null;
 
   const supabase = await createClient();
-  const [{ data: profile, error: profileErr }, { data: roleRows, error: rolesErr }] = await Promise.all([
+  const [
+    { data: profile, error: profileErr },
+    { data: roleRows, error: rolesErr },
+    { data: membershipRows, error: membershipsErr },
+  ] = await Promise.all([
     supabase.from('profiles').select('id, is_active').eq('id', user.id).maybeSingle(),
     supabase.from('user_roles').select('org_unit_id, roles(key)').eq('user_id', user.id),
+    supabase.from('org_memberships').select('org_unit_id').eq('user_id', user.id),
   ]);
 
-  if (profileErr || !profile || !profile.is_active || rolesErr) return null;
+  if (profileErr || !profile || !profile.is_active || rolesErr || membershipsErr) return null;
+  if (!membershipRows || membershipRows.length === 0) return null;
 
   const roleGrants: RoleGrant[] = [];
   for (const row of roleRows ?? []) {
@@ -119,7 +139,7 @@ export async function loadVerifiedActor(
     isActive: true,
     hasCampusMembership: true,
     roleGrants,
-    delegations,
+    delegations: [],
   });
 }
 
@@ -137,7 +157,7 @@ export function getEffectivePermissions(
   }
 
   const version = currentVersionFor(actor.id);
-  const key = cacheKey(actor.id, resourceContext);
+  const key = cacheKey(actor, resourceContext);
   const now = options?.now ?? new Date();
   const cached = permissionCache.get(key);
   if (cached && cached.version === version && cached.expiresAt > now.getTime()) {
